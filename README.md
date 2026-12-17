@@ -19,23 +19,26 @@ git -C ~/.pi/agent/skills/pdf-text-editor pull --ff-only
 在已打开的 Pi 会话里输入 `/reload`，再给出文件、页码、替换规则和输出路径。例如：
 
 ```text
-/skill:pdf-text-editor 把 ~/Downloads/简历.pdf 第 1 页的 old@example.com 换成 new@example.com，保存为 ~/Downloads/简历-修订.pdf。核对命中次数和第一页的新旧邮箱，只回复输出路径和次数；有异常再说明。
+/skill:pdf-text-editor 把 ~/Downloads/简历.pdf 第 1 页的 old@example.com 改成 new@example.com，只改一处，另存为 ~/Downloads/简历-修订.pdf。
 ```
 
-如果只需常规替换，这样指定核对范围可以减少来回确认和长篇输出。如果还要贴近原稿样式，可在请求末尾加上「沿用邮箱的字号和颜色，检查修改区域的渲染效果」。
+常规替换可在一次脚本调用中完成定位、样式选择、写入和文字核对。需要检查视觉效果时，可以加上「检查修改区域的渲染效果」。
 
 ## 直接运行，无需模型 token
 
-已知页码和替换内容时，可以在终端直接执行。以下命令使用 [uv](https://docs.astral.sh/uv/) 提供 Python 依赖环境，路径沿用上面的 Pi 安装位置。请换成自己的输入文件，并选择尚未使用的输出文件名。
+已知页码和替换内容时，可以在终端直接执行。请换成自己的输入文件，并选择尚未使用的输出文件名。
 
 ```bash
-uv run --no-project --with 'pymupdf>=1.24.3' python \
-  "$HOME/.pi/agent/skills/pdf-text-editor/src/pdf_editor.py" \
+sh "$HOME/.pi/agent/skills/pdf-text-editor/run.sh" \
   "$HOME/Downloads/简历.pdf" "$HOME/Downloads/简历-修订.pdf" \
-  --replace '{"old@example.com":"new@example.com"}' --pages 1 1
+  --replace '{"old@example.com":"new@example.com"}' --pages 1 1 --once
 ```
 
-命中一次时，终端输出 `{"old@example.com": 1}`。零次也会生成输出文件，请以计数判断是否改到了目标文字。已有 PyMuPDF 环境时，可以用该环境的 `python` 直接执行同一脚本。
+成功时输出 `{"old@example.com": 1}`。`run.sh` 优先使用技能目录下的 `.venv/bin/python`，其次使用 [uv](https://docs.astral.sh/uv/) 自动准备依赖，最后尝试系统 `python3`。直接使用 Python 时需要安装 `pymupdf>=1.24.3`。
+
+- `--once` 要求每条规则在所选页内合计恰好命中一次，并启用 `--verify`。零次或多次都会停止。
+- `--verify` 适合批量替换。脚本重新打开临时 PDF，检查修改页的非空白字符计数和新文字起点。全部规则未命中或核对失败时不生成目标文件。部分命中时请查看每条规则的计数。
+- 省略这两个选项时，零命中也会生成文件。
 
 | 想做什么 | 参数写法 |
 | --- | --- |
@@ -48,7 +51,9 @@ uv run --no-project --with 'pymupdf>=1.24.3' python \
 
 ## 调整英文邮箱的字体和颜色
 
-默认字体是内置简体中文字体 `china-s`，颜色为黑色。脚本从原字号起算，新文字超出原区域宽度时会缩小字号。英文邮箱在默认字体下可能显得过小。原稿使用无衬线拉丁字体时，可以通过 Python 接口指定 Helvetica（`helv`）。下面的示例使用灰蓝色 `#52616B`，RGB 分量按 0 到 1 传入。
+命令行沿用每处原文首字的颜色、基线和起始字号。纯 ASCII 文本使用 Helvetica 或 Courier，并参考原文粗体和斜体标记，其余文字使用内置简体中文字体 `china-s`。新文字过宽时字号会缩小。替代字体的字形可能与原稿有差异。
+
+Python 接口默认使用 `china-s` 和黑色。传入 `font_name=None, text_color=None, once=True` 可复现上面的命令行行为。也可以指定 Helvetica 和灰蓝色 `#52616B`，RGB 分量按 0 到 1 传入。
 
 在仓库根目录、已安装 PyMuPDF 的 Python 环境中运行：
 
