@@ -42,12 +42,12 @@ def _page_edits(page, rules):
         previous_end = 0
         for start, end, term in sorted(matches):
             if line["dir"] != (1, 0) or line["wmode"] != 0:
-                raise ValueError(f"第 {page.number + 1} 页命中旋转或竖排文字 {term!r}")
+                raise ValueError(f"Page {page.number + 1} contains rotated or vertical text matching {term!r}")
             if start < previous_end:
-                raise ValueError(f"第 {page.number + 1} 页存在重叠规则 {term!r}")
+                raise ValueError(f"Overlapping rules on page {page.number + 1} at {term!r}")
             previous_end = end
             if len(text) != len(glyphs):
-                raise ValueError(f"第 {page.number + 1} 页的字形无法逐字定位")
+                raise ValueError(f"Cannot map individual glyphs on page {page.number + 1}")
             cuts = []
             box = pymupdf.Rect(glyphs[start][0]["bbox"])
             for ch, _ in glyphs[start:end]:
@@ -86,13 +86,13 @@ def _verify_result(path, checks, rules):
         for index, (expected, edits) in checks.items():
             page = doc[index]
             if _visible_chars(page.get_text()) != expected:
-                raise ValueError(f"第 {index + 1} 页文字数量核对失败，请检查相邻文字或字形")
+                raise ValueError(f"Character verification failed on page {index + 1}. Check neighboring text and glyphs.")
             # Replacement values may overlap each other or appear elsewhere on the page.
             lines = list(_text_lines(page))
             for edit in edits:
                 value = rules[edit.term]
                 if value and not _at_origin(lines, value, edit.origin):
-                    raise ValueError(f"第 {index + 1} 页未在预期位置提取到新文字")
+                    raise ValueError(f"Replacement missing at the expected position on page {index + 1}")
 
 
 def _at_origin(lines, value, origin):
@@ -114,28 +114,28 @@ def replace_pdf_text(input_path, output_path, replace_map, page_range=None,
     """
     output = Path(output_path)
     if output.exists() or output.is_symlink():
-        raise FileExistsError(f"请选择新的输出路径：{output}")
+        raise FileExistsError(f"Choose a new output path. Already exists: {output}")
     if not isinstance(replace_map, dict) or not replace_map:
-        raise ValueError("至少需要一条替换规则")
+        raise ValueError("Provide at least one replacement rule")
     for term, value in replace_map.items():
         if (not isinstance(term, str) or not term or not isinstance(value, str)
                 or any(c in term + value for c in "\r\n\t")):
-            raise ValueError("规则需使用单行字符串，查找词不能为空")
+            raise ValueError("Use single-line strings and nonempty search terms")
     counts = Counter(dict.fromkeys(replace_map, 0))
     checks = {}
     with pymupdf.open(input_path) as doc:
         if not doc.is_pdf or doc.needs_pass:
-            raise ValueError("请输入可直接打开的 PDF")
+            raise ValueError("Provide a PDF that opens without a password")
         pages = range(len(doc)) if page_range is None else sorted(set(page_range))
         for i in pages:
             if not isinstance(i, int) or not 0 <= i < len(doc):
-                raise ValueError(f"页索引越界：{i}")
+                raise ValueError(f"Page index out of range (zero-based): {i}")
             page = doc[i]
             edits = _page_edits(page, replace_map)
             if not edits:
                 continue
             if any(page.annots(types=[pymupdf.PDF_ANNOT_REDACT])):
-                raise ValueError(f"第 {i + 1} 页已有待应用的删改标注")
+                raise ValueError(f"Page {i + 1} already has pending redactions")
             if verify or once:
                 expected = _visible_chars(page.get_text())
                 for edit in edits:
@@ -156,9 +156,9 @@ def replace_pdf_text(input_path, output_path, replace_map, page_range=None,
                     page.insert_text(edit.origin, value, fontsize=size, fontname=font, color=color)
                 counts[edit.term] += 1
         if once and any(n != 1 for n in counts.values()):
-            raise ValueError(f"每条规则须恰好命中一次，实际为 {dict(counts)}")
+            raise ValueError(f"Expected one match per rule, found {dict(counts)}")
         if verify and not any(counts.values()):
-            raise ValueError("所选页面未命中任何规则")
+            raise ValueError("No matches on the selected pages")
         with TemporaryDirectory(dir=output.parent) as temp:
             result = Path(temp) / "result.pdf"
             doc.save(result, garbage=4, deflate=True)
@@ -173,16 +173,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input")
     parser.add_argument("output")
-    parser.add_argument("--replace", required=True, metavar="JSON", help='例如：\'{"草稿":"定稿"}\'')
-    parser.add_argument("--pages", nargs=2, type=int, metavar=("FIRST", "LAST"), help="连续页码，从 1 开始，含两端")
-    parser.add_argument("--verify", action="store_true", help="保存前核对文字和写入位置，全部未命中时报错")
-    parser.add_argument("--once", action="store_true", help="每条规则须恰好命中一次，含 --verify")
+    parser.add_argument("--replace", required=True, metavar="JSON", help='Example: \'{"Draft":"Final"}\'')
+    parser.add_argument("--pages", nargs=2, type=int, metavar=("FIRST", "LAST"), help="Inclusive page range, starting at 1")
+    parser.add_argument("--verify", action="store_true", help="Check characters and positions. Fail if nothing matches.")
+    parser.add_argument("--once", action="store_true", help="Require one match per rule and verify the result")
     args = parser.parse_args()
     pages = None
     if args.pages:
         first, last = args.pages
         if not 1 <= first <= last:
-            parser.error("--pages 需要 1 ≤ FIRST ≤ LAST")
+            parser.error("--pages requires 1 <= FIRST <= LAST")
         pages = range(first - 1, last)
     try:
         counts = replace_pdf_text(args.input, args.output, json.loads(args.replace), pages,

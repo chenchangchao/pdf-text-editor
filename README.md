@@ -1,5 +1,11 @@
 # pdf-text-editor
 
+[English](README_EN.md)
+
+运行环境为 Python 3.10+，唯一直接运行依赖为 PyMuPDF 1.24.3+。手动安装请在仓库根目录运行 `python -m pip install -r requirements.txt`。输出目录需支持硬链接。Windows 用户请参考 [CMD 示例](README_EN.md#command-line)。
+
+![邮箱替换前后对比](preview.png)
+
 用 Pi Agent 或本地 Python 脚本替换 PDF 中可选中的横排文字。适合更新简历邮箱、更正手册错字、批量修改短标签。脚本移除命中的文字，沿原基线写入新文字，并将结果另存为新 PDF。
 
 ## 在 Pi 中使用

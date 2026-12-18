@@ -65,7 +65,7 @@ class ReplacementTests(unittest.TestCase):
             self.assertFalse(self.output.exists())
 
     def test_verification_rejects_unsupported_glyphs(self):
-        with self.assertRaisesRegex(ValueError, "核对失败"):
+        with self.assertRaisesRegex(ValueError, "verification failed"):
             replace_pdf_text(self.input, self.output, {"AB": "中文"}, font_name="helv", verify=True)
         self.assertFalse(self.output.exists())
 

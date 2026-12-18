@@ -1,19 +1,20 @@
 ---
 name: pdf-text-editor
-description: 按页替换或删除 PDF 可提取的横排单行文字，如简历邮箱、错字、中文标签。另存为新 PDF。
+description: Replace or delete selectable, single-line horizontal text in a PDF. Use for email updates, typo fixes and batch label changes on selected pages, including Chinese text.
 metadata:
   author: chenchangchao
 ---
 
-# PDF 文字替换
+# PDF text editor
 
-路径和规则明确时，直接调用本文件旁的 `run.sh`，用技能绝对路径替换示例中的目录。脚本自动选环境和字体，沿用原色与基线，必要时缩小字号。
+Run locally with Python 3.10+ and PyMuPDF 1.24.3+. With clear paths and rules, run one command using the absolute path to this skill. Choose a new output filename.
 
-```bash
-sh "<技能目录>/run.sh" "简历.pdf" "简历-修订.pdf" \
-  --replace '{"old@example.com":"new@example.com"}' --pages 1 1 --once
+```sh
+sh "<skill-dir>/run.sh" "resume.pdf" "updated.pdf" --replace '{"old@example.com":"new@example.com"}' --pages 1 1 --once
 ```
 
-- 输出用新文件名。页码从 1 开始，含两端，省略时处理全文。匹配区分大小写，空替换值表示删除。
-- 单处修改用 `--once`，每条规则须恰好命中一次。批量替换改用 `--verify`。两者均在发布文件前核对修改页字符计数与新文字位置。
-- 正常退出且计数符合预期时，只回复路径和次数。仅在异常、定位不明确或用户要求时，进一步检查相关区域。扫描图像中的旧字需另行处理。
+The launcher uses the skill's virtual environment, uv or python3. Without a shell, install dependencies with `python -m pip install -r "<skill-dir>/requirements.txt"` if needed and use `python "<skill-dir>/src/pdf_editor.py"` with the same arguments.
+
+- Match case-sensitive literals. An empty replacement deletes text. Pages are one-based and inclusive. Omit `--pages` for all pages.
+- Use `--once` for exactly one hit per rule or `--verify` for bulk edits. Both check character counts and replacement positions before publishing.
+- Report only the output path and counts when they match expectations. Inspect the affected area on failure, ambiguity or request. Text can shrink to fit. Scanned images require separate editing.
