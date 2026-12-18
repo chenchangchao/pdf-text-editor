@@ -1,6 +1,6 @@
 # PDF Text Editor
 
-[中文说明](README.md)
+[中文说明](README.md) · [![Free on Agensi](https://img.shields.io/badge/Agensi-Free-2563eb)](https://www.agensi.io/skills/pdf-text-editor-find-and-replace-pdf-text)
 
 Replace a contact address, correct a typo or delete a label in a searchable PDF. The local script removes matched text, writes replacements along the original baseline and saves a new file.
 
